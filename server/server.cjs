@@ -10,6 +10,7 @@ function safeName(value){const n=path.basename(String(value||'music')).replace(/
 function sendJson(res,status,value){const body=Buffer.from(JSON.stringify(value));res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Content-Length':body.length,'Cache-Control':'no-store'});res.end(body);}
 function newCode(){return crypto.randomBytes(4).toString('hex').toUpperCase();}
 async function startServer(options={}){
+ const serverId=crypto.randomUUID();
  const port=Number.isInteger(options.port)?options.port:Number(process.env.PORT)||47821;
  const clientDir=path.resolve(options.clientDir||path.join(__dirname,'..','client'));
  const rooms=new Map();
