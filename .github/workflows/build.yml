@@ -61,7 +61,7 @@ jobs:
           for gradle_file in Path('android').rglob('*.gradle'):
               source = gradle_file.read_text()
               if mirror not in source:
-                  source = source.replace('repositories {', 'repositories {\\n        ' + mirror)
+                  source = source.replace('repositories {', 'repositories {\n        ' + mirror)
                   gradle_file.write_text(source)
           PY
       - name: Build debug-signed APK
