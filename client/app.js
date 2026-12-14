@@ -48,7 +48,57 @@ function handleMessage(message){if(message.type==='welcome'){state.clientId=mess
 function requestPause(){if(!state.audioContext)return;const context=state.audioContext;const targetContext=context.currentTime+0.7-Math.max(0,Number(context.outputLatency||context.baseLatency||0));const position=positionAt(targetContext);send({type:'control',action:'pause',sha256:state.localTrack?state.localTrack.sha256:null,position});}
 function requestStop(){send({type:'control',action:'stop',sha256:state.localTrack?state.localTrack.sha256:null,position:0});}
 async function requestPlay(){await ensureAudioContext();const track=state.localTrack;if(!track||!track.ready)return status('ابتدا فایل صوتی را انتخاب و آماده کن.');if(!state.roomState||!state.roomState.allReady)return status('هنوز همه دستگاه‌ها فایل یکسان را آماده نکرده‌اند. وضعیت اعضا را بررسی کن.');send({type:'control',action:'play',sha256:track.sha256,position:state.playbackPosition});status('فرمان پخش هم‌زمان به سرور ارسال شد.');}
-function init(){const savedBase=localStorage.getItem('syncwave.server')||'';const savedCode=localStorage.getItem('syncwave.code')||'';$('serverAddress').value=location.origin;$('accessCode').value=accessFromUrl||savedCode;$('deviceName').value=localStorage.getItem('syncwave.deviceName')||((/Android/i.test(navigator.userAgent))?'گوشی اندرویدی':'دستگاه من');$('deviceName').addEventListener('change',()=>localStorage.setItem('syncwave.deviceName',$('deviceName').value.trim()));$('connectButton').addEventListener('click',()=>connectToRoom($('serverAddress').value||location.origin,$('accessCode').value).catch(error=>status(error.message||'اتصال ناموفق بود.')));
-if(isHostedWeb){$('createRoomButton').addEventListener('click',async()=>{try{$('createRoomButton').disabled=true;const response=await fetch('/api/rooms',{method:'POST'});if(!response.ok)throw new Error('ساخت اتاق ناموفق بود.');const room=await response.json();$('accessCode').value=room.code;$('webRoomCode').textContent=room.code;$('webRoomResult').classList.remove('hidden');history.replaceState(null,'','/?room='+room.code);status('اتاق ساخته شد. اکنون اتصال را بزن یا پیوند دعوت را کپی کن.');}catch(error){status(error.message||'ساخت اتاق ناموفق بود.');}finally{$('createRoomButton').disabled=false;}});
-$('shareRoomButton').addEventListener('click',()=>{const link=location.origin+'/?room='+$('accessCode').value; navigator.clipboard.writeText(link).then(()=>status('پیوند دعوت کپی شد.')).catch(()=>status('پیوند دعوت: '+link));});}$('disconnectButton').addEventListener('click',disconnect);$('copyCode').addEventListener('click',()=>navigator.clipboard.writeText(state.code).then(()=>status('کد اتاق کپی شد.')).catch(()=>status('کد اتاق را دستی کپی کن.')));$('musicFile').addEventListener('change',()=>prepareLocalFile());$('playButton').addEventListener('click',()=>requestPlay().catch(error=>status(error.message||'شروع پخش ناموفق بود.')));$('pauseButton').addEventListener('click',requestPause);$('stopButton').addEventListener('click',requestStop);setConnected(false);if(isDesktopHost&&accessFromUrl){state.base=location.origin;state.code=accessFromUrl.toUpperCase();$('hostPanel').classList.remove('hidden');$('hostCode').textContent=state.code;fetch(location.origin+'/api/health').then(response=>response.json()).then(renderHost).catch(()=>status('میزبان محلی آماده است؛ برای فعال‌سازی صدا و ورود به اتاق، دکمه اتصال را بزن.'));status('میزبان محلی آماده است. برای شروع، دکمه اتصال را بزن.');}if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+function init(){
+ const savedBase=localStorage.getItem('syncwave.server')||'';
+ const savedCode=localStorage.getItem('syncwave.code')||'';
+ $('serverAddress').value=isHostedWeb?location.origin:(savedBase||location.origin);
+ $('accessCode').value=accessFromUrl||savedCode;
+ $('deviceName').value=localStorage.getItem('syncwave.deviceName')||((/Android/i.test(navigator.userAgent))?'گوشی اندرویدی':'دستگاه من');
+ $('deviceName').addEventListener('change',()=>localStorage.setItem('syncwave.deviceName',$('deviceName').value.trim()));
+ $('connectButton').addEventListener('click',()=>connectToRoom($('serverAddress').value||location.origin,$('accessCode').value).catch(error=>status(error.message||'اتصال ناموفق بود.')));
+ $('disconnectButton').addEventListener('click',disconnect);
+ $('copyCode').addEventListener('click',()=>navigator.clipboard.writeText(state.code).then(()=>status('کد کپی شد.')).catch(()=>status('کد را دستی کپی کن.')));
+ $('musicFile').addEventListener('change',()=>prepareLocalFile());
+ $('playButton').addEventListener('click',()=>requestPlay().catch(error=>status(error.message||'شروع پخش ناموفق بود.')));
+ $('pauseButton').addEventListener('click',requestPause);
+ $('stopButton').addEventListener('click',requestStop);
+ if(isHostedWeb){
+  $('webRoomPanel').classList.remove('hidden');
+  $('hostPanel').classList.add('hidden');
+  $('serverAddress').classList.add('hidden');
+  $('serverAddress').previousElementSibling.classList.add('hidden');
+  if(accessFromUrl){
+   $('webRoomResult').classList.remove('hidden');
+   $('webRoomCode').textContent=accessFromUrl.toUpperCase();
+   $('createRoomButton').textContent='ساخت اتاق دیگر';
+  }
+  $('createRoomButton').addEventListener('click',async()=>{
+   try{
+    $('createRoomButton').disabled=true;
+    const response=await fetch('/api/rooms',{method:'POST'});
+    if(!response.ok)throw new Error('ساخت اتاق ناموفق بود؛ دوباره تلاش کن.');
+    const room=await response.json();
+    $('accessCode').value=room.code;
+    $('webRoomCode').textContent=room.code;
+    $('webRoomResult').classList.remove('hidden');
+    history.replaceState(null,'','/?room='+room.code);
+    status('اتاق ساخته شد؛ در حال اتصال…');
+    await connectToRoom(location.origin,room.code);
+   }catch(error){status(error.message||'ساخت اتاق ناموفق بود.');}
+   finally{$('createRoomButton').disabled=false;}
+  });
+  $('shareRoomButton').addEventListener('click',()=>{
+   const code=$('accessCode').value.trim().toUpperCase();
+   if(!code)return status('ابتدا اتاق بساز یا به اتاق وارد شو.');
+   const link=location.origin+'/?room='+code;
+   navigator.clipboard.writeText(link).then(()=>status('پیوند دعوت کپی شد.')).catch(()=>status('پیوند دعوت: '+link));
+  });
+ }else if(accessFromUrl){
+  state.base=location.origin;state.code=accessFromUrl.toUpperCase();
+  $('hostPanel').classList.remove('hidden');$('hostCode').textContent=state.code;
+  fetch(location.origin+'/api/health').then(response=>response.json()).then(renderHost).catch(()=>{});
+ }
+ setConnected(false);
+ if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
 document.addEventListener('DOMContentLoaded',init);
