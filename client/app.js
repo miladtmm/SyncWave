@@ -3,7 +3,8 @@ const $ = id => document.getElementById(id);
 const state = { base:'', code:'', socket:null, clientId:null, peers:[], localTrack:null, selectionVersion:0, roomState:null, clockOffset:0, clockSamples:[], audioContext:null, activeSource:null, isPlaying:false, playbackPosition:0, playStartedAt:0, clockTimer:null };
 const isDesktopHost = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
 const isHostedWeb = !isDesktopHost;
-const queryParams = new URLSearchParams(location.search);\nconst accessFromUrl = queryParams.get('room') || queryParams.get('access');
+const queryParams = new URLSearchParams(location.search);
+const accessFromUrl = queryParams.get('room') || queryParams.get('access');
 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
 function status(text){ $('status').textContent = text; }
 function normalizeBase(value){ let raw=String(value||'').trim(); if(!raw)throw new Error('نشانی میزبان را وارد کن.'); if(!/^https?:\/\//i.test(raw))raw='http://'+raw; const url=new URL(raw); if(url.protocol!=='http:'&&url.protocol!=='https:')throw new Error('نشانی باید با http یا https باشد.'); return url.origin; }

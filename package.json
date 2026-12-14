@@ -9,7 +9,7 @@
     "test": "node --test",
     "check": "node --check server/server.cjs && node --check server/start.cjs && node --check desktop/main.cjs && node --check client/app.js",
     "dist:win": "electron-builder --win nsis --x64 --publish never",
-    "start:web": "node server/web.cjs"
+    "start:web": "node server/start.cjs"
   },
   "dependencies": {
     "ws": "^8.18.3"
