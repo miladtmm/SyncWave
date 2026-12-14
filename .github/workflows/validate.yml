@@ -1,34 +1,33 @@
 name: Validate SyncWave
-
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
+      - name: Install dependencies
+        run: npm install --ignore-scripts
       - name: Check JavaScript syntax
-        run: node --check app.js
-      - name: Validate web manifest
-        run: node -e "JSON.parse(require('fs').readFileSync('manifest.webmanifest','utf8'))"
-      - name: Check required PWA files
+        run: npm run check
+      - name: Run local server integration test
+        run: npm test
+      - name: Validate Capacitor configuration
+        run: node -e "JSON.parse(require('fs').readFileSync('capacitor.config.json','utf8'))"
+      - name: Check required project files
         run: |
-          test -f index.html
-          test -f styles.css
-          test -f app.js
-          test -f manifest.webmanifest
-          test -f sw.js
-          test -f icon.svg
+          test -f client/index.html
+          test -f client/styles.css
+          test -f client/app.js
+          test -f server/server.cjs
+          test -f desktop/main.cjs
+          test -f capacitor.config.json

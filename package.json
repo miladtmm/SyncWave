@@ -1,0 +1,11 @@
+{
+  "name":"syncwave",
+  "version":"0.2.0",
+  "description":"Local-network synchronized group music player",
+  "private":true,
+  "main":"desktop/main.cjs",
+  "scripts":{"start":"electron .","test":"node --test","check":"node --check server/server.cjs && node --check desktop/main.cjs && node --check client/app.js","dist:win":"electron-builder --win nsis --x64"},
+  "dependencies":{"ws":"^8.18.3"},
+  "devDependencies":{"@capacitor/android":"^8.6.2","@capacitor/cli":"^8.6.2","@capacitor/core":"^8.6.2","electron":"^45.0.0","electron-builder":"^26.18.1"},
+  "build":{"appId":"com.syncwave.app","productName":"SyncWave","asar":true,"files":["desktop/**/*","server/**/*","client/**/*","package.json","node_modules/ws/**/*"],"directories":{"output":"dist"},"win":{"target":[{"target":"nsis","arch":["x64"]}],"artifactName":"SyncWave-Setup.exe"},"nsis":{"oneClick":false,"allowToChangeInstallationDirectory":true,"createDesktopShortcut":true,"createStartMenuShortcut":true}}
+}
