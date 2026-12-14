@@ -1,36 +1,62 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const fs=require('node:fs/promises');
-const os=require('node:os');
 const path=require('node:path');
 const WebSocket=require('ws');
 const {startServer}=require('../server/server.cjs');
-test('local server stores, verifies and serves an audio file',async()=>{
-  const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'syncwave-test-'));
-  const service=await startServer({port:0,dataDir});
+
+function waitForMessage(ws,predicate,timeout=3000){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{ws.off('message',onMessage);reject(new Error('Timed out waiting for WebSocket message'));},timeout);const onMessage(raw)=>{let value;try{value=JSON.parse(raw.toString());}catch(_){return;}if(predicate(value)){clearTimeout(timer);ws.off('message',onMessage);resolve(value);}};ws.on('message',onMessage);});}
+async function openClient(base,code){const ws=new WebSocket(base.replace(/^http/,'ws')+'/ws?code='+code);const welcome=await waitForMessage(ws,m=>m.type==='welcome');return {ws,welcome};}
+
+test('server advertises health and no longer accepts audio uploads',async()=>{
+  const service=await startServer({port:0});
   const base='http://127.0.0.1:'+service.port;
-  const headers={'X-SyncWave-Code':service.accessCode};
   try{
     const health=await fetch(base+'/api/health');
     assert.equal(health.status,200);
     assert.equal((await health.json()).ok,true);
-    const bytes=Buffer.from('fake-audio-data-for-test');
-    const query=new URLSearchParams({name:'test.mp3',mime:'audio/mpeg',size:String(bytes.length)});
-    const upload=await fetch(base+'/api/tracks?'+query.toString(),{method:'POST',headers,body:bytes});
-    assert.equal(upload.status,201);
-    const result=await upload.json();
-    assert.equal(result.track.size,bytes.length);
-    assert.equal(result.track.sha256.length,64);
-    const download=await fetch(base+'/api/tracks/'+result.track.id,{headers});
-    assert.equal(download.status,200);
-    assert.deepEqual(Buffer.from(await download.arrayBuffer()),bytes);
-    const denied=await fetch(base+'/api/tracks');
-    assert.equal(denied.status,401);
-    const ws=new WebSocket('ws://127.0.0.1:'+service.port+'/ws?code='+service.accessCode);
-    const welcome=await new Promise((resolve,reject)=>{ws.once('message',data=>resolve(JSON.parse(data.toString())));ws.once('error',reject);});
-    assert.equal(welcome.type,'welcome');
-    assert.equal(welcome.tracks.length,1);
-    ws.close();
-  }finally{await service.close();await fs.rm(dataDir,{recursive:true,force:true});}
+    const removedUpload=await fetch(base+'/api/tracks',{method:'POST',headers:{'X-SyncWave-Code':service.accessCode}});
+    assert.equal(removedUpload.status,404);
+  }finally{await service.close();}
+});
+
+test('room blocks playback until every device has the same local audio file ready',async()=>{
+  const service=await startServer({port:0});
+  const base='http://127.0.0.1:'+service.port;
+  const a=await openClient(base,service.accessCode);
+  let b;
+  try{
+    assert.equal(a.welcome.roomState.total,1);
+    a.ws.send(JSON.stringify({type:'hello',name:'Laptop'}));
+    const aReady=waitForMessage(a.ws,m=>m.type==='room_state'&&m.allReady);
+    a.ws.send(JSON.stringify({type:'track_select',sha256:'a'.repeat(64),name:'song.mp3',size:1234}));
+    a.ws.send(JSON.stringify({type:'track_ready',sha256:'a'.repeat(64),duration:180}));
+    await aReady;
+    b=await openClient(base,service.accessCode);
+    const waitTwo=waitForMessage(a.ws,m=>m.type==='room_state'&&m.total===2);
+    a.ws.send(JSON.stringify({type:'control',action:'play',sha256:'a'.repeat(64),position:0}));
+    const blocked=await waitForMessage(a.ws,m=>m.type==='control_rejected');
+    assert.equal(blocked.reason,'not_ready');
+    await waitTwo;
+    const mismatch=waitForMessage(a.ws,m=>m.type==='room_state'&&m.total===2&&!m.sameFile);
+    b.ws.send(JSON.stringify({type:'track_select',sha256:'b'.repeat(64),name:'song-other.mp3',size:1234}));
+    await mismatch;
+    b.ws.send(JSON.stringify({type:'track_ready',sha256:'b'.repeat(64),duration:180}));
+    const mismatchRejected=waitForMessage(a.ws,m=>m.type==='control_rejected');
+    a.ws.send(JSON.stringify({type:'control',action:'play',sha256:'a'.repeat(64),position:0}));
+    assert.equal((await mismatchRejected).reason,'track_mismatch');
+    const allReady=waitForMessage(a.ws,m=>m.type==='room_state'&&m.allReady);
+    b.ws.send(JSON.stringify({type:'track_select',sha256:'a'.repeat(64),name:'song.mp3',size:1234}));
+    b.ws.send(JSON.stringify({type:'track_ready',sha256:'a'.repeat(64),duration:180}));
+    await allReady;
+    const scheduled=waitForMessage(b.ws,m=>m.type==='control'&&m.action==='play');
+    a.ws.send(JSON.stringify({type:'control',action:'play',sha256:'a'.repeat(64),position:0}));
+    const command=await scheduled;
+    assert.equal(command.sha256,'a'.repeat(64));
+    assert.ok(command.serverAt>Date.now());
+  }finally{
+    a.ws.close();
+    if(b)b.ws.close();
+    await service.close();
+  }
 });
