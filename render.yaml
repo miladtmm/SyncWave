@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: syncwave
+    runtime: static
+    repo: https://github.com/miladtmm/SyncWave
+    branch: main
+    buildCommand: ""
+    staticPublishPath: .
+    autoDeploy: true
