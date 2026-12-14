@@ -52,11 +52,23 @@ jobs:
           PY
       - name: Sync Capacitor assets
         run: npx cap sync android
+      - name: Prefer Google-hosted Maven Central mirror
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          mirror = "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }"
+          for gradle_file in Path('android').rglob('*.gradle'):
+              source = gradle_file.read_text()
+              if mirror not in source:
+                  source = source.replace('repositories {', 'repositories {\\n        ' + mirror)
+                  gradle_file.write_text(source)
+          PY
       - name: Build debug-signed APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon --max-workers=2 assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: SyncWave-Android-APK
