@@ -6,10 +6,7 @@ services:
     region: frankfurt
     repo: https://github.com/miladtmm/SyncWave
     branch: main
-    buildCommand: npm install --omit=dev
-    startCommand: npm run start:web
+    buildCommand: npm ci
+    startCommand: npm run start
     healthCheckPath: /api/health
     autoDeploy: true
-    envVars:
-      - key: SYNCWAVE_ROOM_CODE
-        sync: false

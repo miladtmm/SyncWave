@@ -5,7 +5,7 @@
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
-    "start": "electron .",
+    "start": "node server/start.cjs",
     "test": "node --test",
     "check": "node --check server/server.cjs && node --check desktop/main.cjs && node --check client/app.js",
     "dist:win": "electron-builder --win nsis --x64 --publish never",
