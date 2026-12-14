@@ -6,7 +6,7 @@ services:
     region: frankfurt
     repo: https://github.com/miladtmm/SyncWave
     branch: main
-    buildCommand: npm ci
+    buildCommand: npm ci --omit=dev
     startCommand: npm run start
     healthCheckPath: /api/health
     autoDeploy: true
