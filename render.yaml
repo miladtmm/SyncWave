@@ -1,9 +1,15 @@
 services:
   - type: web
-    name: syncwave
-    runtime: static
+    name: syncwave-web
+    runtime: node
+    plan: free
+    region: frankfurt
     repo: https://github.com/miladtmm/SyncWave
     branch: main
-    buildCommand: ""
-    staticPublishPath: .
+    buildCommand: npm install --omit=dev
+    startCommand: npm run start:web
+    healthCheckPath: /api/health
     autoDeploy: true
+    envVars:
+      - key: SYNCWAVE_ROOM_CODE
+        sync: false

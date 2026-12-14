@@ -59,3 +59,31 @@ test('room blocks playback until every device has the same local audio file read
     await service.close();
   }
 });
+
+test('play command is broadcast to every ready participant, including its sender',async()=>{
+  const service=await startServer({port:0});
+  const base='http://127.0.0.1:'+service.port;
+  const a=await openClient(base,service.accessCode);
+  let b;
+  try{
+    b=await openClient(base,service.accessCode);
+    for(const ws of [a.ws,b.ws]){
+      ws.send(JSON.stringify({type:'track_select',sha256:'c'.repeat(64),name:'same.mp3',size:9876}));
+      ws.send(JSON.stringify({type:'track_ready',sha256:'c'.repeat(64),duration:120}));
+    }
+    await Promise.all([
+      waitForMessage(a.ws,m=>m.type==='room_state'&&m.allReady),
+      waitForMessage(b.ws,m=>m.type==='room_state'&&m.allReady)
+    ]);
+    const receivedA=waitForMessage(a.ws,m=>m.type==='control'&&m.action==='play');
+    const receivedB=waitForMessage(b.ws,m=>m.type==='control'&&m.action==='play');
+    a.ws.send(JSON.stringify({type:'control',action:'play',sha256:'c'.repeat(64),position:0}));
+    const [commandA,commandB]=await Promise.all([receivedA,receivedB]);
+    assert.equal(commandA.serverAt,commandB.serverAt);
+    assert.equal(commandA.sha256,commandB.sha256);
+  }finally{
+    a.ws.close();
+    if(b)b.ws.close();
+    await service.close();
+  }
+});
